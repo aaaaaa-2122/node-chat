@@ -13,18 +13,24 @@ async function complete(cfg, { persona, context, question }) {
   }
   messages.push({ role: 'user', content: question });
 
+  const body = {
+    model: cfg.model || 'gpt-4o-mini',
+    messages,
+    max_tokens: cfg.maxTokens || 300,
+    temperature: cfg.temperature == null ? 0.7 : cfg.temperature,
+  };
+  // 推理模型（如混元 Hy4）默认先花几百上千 token 思考：慢、贵，而且思考文字不该进群。
+  // cfg.reasoningEffort 默认 'none'（关掉思考）；设 low/medium/high 可重新打开。
+  const effort = cfg.reasoningEffort === undefined ? 'none' : cfg.reasoningEffort;
+  if (effort) body.reasoning_effort = effort;
+
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + (cfg.apiKey || ''),
     },
-    body: JSON.stringify({
-      model: cfg.model || 'gpt-4o-mini',
-      messages,
-      max_tokens: cfg.maxTokens || 300,
-      temperature: cfg.temperature == null ? 0.7 : cfg.temperature,
-    }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
     const t = await res.text().catch(() => '');
@@ -33,13 +39,13 @@ async function complete(cfg, { persona, context, question }) {
   const json = await res.json();
   const choice = json && json.choices && json.choices[0];
   const msg = choice && choice.message;
-  // 推理模型（如 Hy4-flash）：放在 reasoning 里的思考可能先于 content，
-  // max_tokens 不足时 content 为空、finish_reason=length。优先 content，为空则回退 reasoning。
-  let content = msg && (msg.content || msg.reasoning);
-  if ((!content || !String(content).trim()) && msg && msg.reasoning) content = msg.reasoning;
+  const content = msg && msg.content;
+  // 不回退把 reasoning 当正文：那是模型的内部思考，发到群里是噪音。
   if (!content || !String(content).trim()) {
     const reason = choice && choice.finish_reason;
-    throw new Error('LLM 返回空内容' + (reason ? ' (finish_reason=' + reason + '，可尝试增大 max_tokens)' : ''));
+    throw new Error(
+      'LLM 返回空内容' + (reason ? ' (finish_reason=' + reason + '，可尝试增大 max_tokens)' : '')
+    );
   }
   return String(content).trim();
 }
