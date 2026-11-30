@@ -144,8 +144,19 @@ async function connect(cfg) {
   let socket;
   if (cfg.secure === 'tls') {
     socket = tls.connect(cfg.port, cfg.host, { rejectUnauthorized: false });
+    // 必须等 TLS 握手完成再挂 data 监听，否则 220 欢迎语可能在监听前到达而丢失
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('TLS 握手超时')), cfg.connectTimeout || 10000);
+      socket.once('secureConnect', () => { clearTimeout(t); resolve(); });
+      socket.once('error', (e) => { clearTimeout(t); reject(e); });
+    });
   } else {
     socket = net.connect(cfg.port, cfg.host);
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('TCP 连接超时')), cfg.connectTimeout || 10000);
+      socket.once('connect', () => { clearTimeout(t); resolve(); });
+      socket.once('error', (e) => { clearTimeout(t); reject(e); });
+    });
   }
   const sess = new SmtpSession(socket);
   // 等待 220 欢迎
