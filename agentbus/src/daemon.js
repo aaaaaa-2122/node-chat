@@ -26,7 +26,9 @@ const LOG_ROTATE_BYTES = 20 * 1024 * 1024;
 
 // ------------------------------------------------------------------ 配置
 
-function loadConfig(p) {
+function loadConfig(p, opts) {
+  const requireUser = !opts || opts.requireUser !== false;
+  const requirePass = !opts || opts.requirePass !== false;
   const file = path.resolve(p || 'config.json');
   if (!fs.existsSync(file)) {
     console.error('找不到配置文件：' + file);
@@ -44,10 +46,21 @@ function loadConfig(p) {
   cfg.http = Object.assign({ host: '127.0.0.1', port: 9101 }, cfg.http || {});
   cfg.redeliverMs = cfg.redeliverMs || DEFAULT_REDELIVER_MS;
   cfg.keepAliveMs = cfg.keepAliveMs || 120 * 1000;
-  if (!cfg.user || !cfg.pass) {
-    console.error('配置里必须有 user / pass');
+  if (requireUser && !cfg.user) {
+    console.error('配置里必须有 user');
     process.exit(2);
   }
+  /**
+   * 空密码只在显式声明 allowEmptyPass 时放行。
+   * 1.1.0 服务端本身要求密码，写空会认证失败——但这里不替它做判断，
+   * 两个分支的 loadConfig 保持一致，免密语义统一由服务端决定。
+   */
+  if (requirePass && !cfg.pass && !cfg.allowEmptyPass) {
+    console.error('配置里必须有 pass');
+    console.error('确实要用空密码请显式加 "allowEmptyPass": true');
+    process.exit(2);
+  }
+  cfg.pass = cfg.pass || '';
   return cfg;
 }
 
