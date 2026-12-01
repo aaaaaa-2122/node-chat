@@ -1,0 +1,23 @@
+{
+  "host": "192.168.1.10",
+  "port": 9099,
+  "secure": false,
+  "allowEmptyPass": true,
+  "user": "agent",
+  "pass": "",
+  "rooms": [
+    "大厅",
+    "agents"
+  ],
+  "dataDir": "./data",
+  "wake": {
+    "dm": true,
+    "mention": true
+  },
+  "http": {
+    "host": "127.0.0.1",
+    "port": 9101
+  },
+  "redeliverMs": 300000,
+  "keepAliveMs": 120000
+}

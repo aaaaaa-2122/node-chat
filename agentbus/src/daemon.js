@@ -44,10 +44,20 @@ function loadConfig(p) {
   cfg.http = Object.assign({ host: '127.0.0.1', port: 9101 }, cfg.http || {});
   cfg.redeliverMs = cfg.redeliverMs || DEFAULT_REDELIVER_MS;
   cfg.keepAliveMs = cfg.keepAliveMs || 120 * 1000;
-  if (!cfg.user || !cfg.pass) {
-    console.error('配置里必须有 user / pass');
+  if (!cfg.user) {
+    console.error('配置里必须有 user');
     process.exit(2);
   }
+  /**
+   * 局域网版服务端允许空密码（passwordless 账号），但必须显式声明 allowEmptyPass。
+   * 不给默认放行：否则有人把公网实例的密码漏填，会静默连成一个免密账号而不自知。
+   */
+  if (!cfg.pass && !cfg.allowEmptyPass) {
+    console.error('配置里必须有 pass');
+    console.error('局域网免密场景请显式加 "allowEmptyPass": true（空密码账号只接受空口令）');
+    process.exit(2);
+  }
+  cfg.pass = cfg.pass || '';
   return cfg;
 }
 
