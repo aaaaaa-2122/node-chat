@@ -14,6 +14,10 @@ node_modules/
 .deploy_key*
 clean_*.json
 
+# 签名密钥：build.sh 会在缺失时自动重建，不进仓库
+*.keystore
+*.jks
+
 # 编辑器 / 系统
 .vs/
 .idea/
@@ -24,3 +28,6 @@ Thumbs.db
 agentbus/config.json
 agentbus/data/
 agentbus/dist/
+
+# 本地自检截图产物
+web-shots*/

@@ -44,14 +44,16 @@ adb install -r dist/node-chat-android.apk
 需要 **JDK 17** + **Android SDK（platform 34 / build-tools 34）**：
 
 ```bash
-export ANDROID_HOME=/path/to/android-sdk     # Windows 默认 D:/dsh1/node/android-sdk
+export ANDROID_HOME=/path/to/android-sdk     # Windows 例：D:/android-sdk
 export JAVA_HOME=/path/to/jdk-17
 bash build.sh
 # 产物: dist/node-chat-android.apk（调试证书签名，SHA-256 见构建输出）
 ```
 
-`d8.jar` / `apksigner.jar` / `zipalign` 都取自 Android SDK 的 `build-tools/34.0.0`；`debug.keystore` 已放在仓库内，
-每次构建用同一张证书签名，保证覆盖安装能直接升级。整个过程不需要联网。
+`d8.jar` / `apksigner.jar` / `zipalign` 都取自 Android SDK 的 `build-tools/34.0.0`；
+`debug.keystore` 不进仓库（含私钥），首次构建时由 `build.sh` 自动生成并留在本地，
+之后一直复用同一张证书，保证本机覆盖安装能直接升级。**换机器构建会生成新证书，
+与旧 APK 签名不同，需先卸载旧版再安装。** 整个过程不需要联网。
 
 ## 架构
 

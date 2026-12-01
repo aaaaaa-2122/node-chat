@@ -9,7 +9,7 @@ import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const PAGE = process.argv[2] || 'http://127.0.0.1:8090/';
-const OUT = process.argv[3] || 'D:/dsh1/node/web-shots';
+const OUT = process.argv[3] || process.env.SHOT_DIR || './web-shots';
 const BIN = process.env.EDGE_BIN || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9333;
 const ROOM = process.env.ROOM || '大厅';

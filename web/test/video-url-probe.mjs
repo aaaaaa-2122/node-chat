@@ -6,7 +6,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const PAGE = process.argv[2] || 'http://127.0.0.1:8080/';
-const OUT = 'D:/dsh1/node/web-shots-video-url-probe';
+const OUT = process.env.SHOT_DIR || './web-shots-video-url-probe';
 const BIN = process.env.EDGE_BIN || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9336;
 const USER = 'webVUrl';

@@ -7,7 +7,7 @@
 #   ./build.sh
 #
 # 环境变量:
-#   ANDROID_HOME  Android SDK 路径（Windows 默认 D:/dsh1/node/android-sdk，其它平台 /opt/android-sdk）
+#   ANDROID_HOME  Android SDK 路径（不设则自动探测：仓库外同级 android-sdk、~/android-sdk、/opt/android-sdk）
 #   JAVA_HOME     JDK 17 路径（默认自动探测）
 #
 set -euo pipefail
@@ -27,11 +27,12 @@ APK_OUT="$ROOT/dist"
 
 # ------------------------------------------------------------ 工具链定位
 if [ -z "${ANDROID_HOME:-}" ]; then
-  if [ -d "D:/dsh1/node/android-sdk" ]; then
-    ANDROID_HOME="D:/dsh1/node/android-sdk"
-  elif [ -d "/opt/android-sdk" ]; then
-    ANDROID_HOME="/opt/android-sdk"
-  fi
+  for cand in "$ROOT/../../../android-sdk" "$HOME/android-sdk" "/opt/android-sdk"; do
+    if [ -d "$cand" ]; then
+      ANDROID_HOME="$cand"
+      break
+    fi
+  done
 fi
 if [ -z "${JAVA_HOME:-}" ]; then
   for cand in "C:/Program Files/Java/jdk-17" "C:/Program Files/Eclipse Adoptium/jdk-17" \

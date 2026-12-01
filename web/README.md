@@ -114,7 +114,7 @@ curl -sk --resolve nodechat.example.com:443:<服务器IP> https://nodechat.examp
 
 国内云主机上很常见的是**未备案域名被机房拦**：HTTP 会 302 到
 `dnspod.qcloud.com/static/webblock.html`（或类似封禁页），HTTPS 直接在握手阶段被 RST。
-这和代码、证书都无关，只能备案或换境外节点。另外 `.gay` 这类顶级域不在工信部批复
+这和代码、证书都无关，只能备案或换境外节点。另外这类非主流顶级域不在工信部批复
 列表里，**根本没法备案**，所以域名方案在这种机器上走不通——直接打 IP 反而可用。
 
 > 结论：`--tls-host` 不设时，80 端口会把所有 Host 都跳到 https。国内未备案机器一旦
