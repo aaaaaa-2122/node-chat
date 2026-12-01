@@ -43,6 +43,18 @@ class ChatConn extends EventEmitter {
   }
 
   connect(timeoutMs = 12000) {
+    return this._open(timeoutMs, true);
+  }
+
+  /**
+   * 只建连（+ 可选加密握手），不做认证。
+   * 给「认证之前」的流程用：register / verify_email / resend_code。
+   */
+  connectNoAuth(timeoutMs = 12000) {
+    return this._open(timeoutMs, false);
+  }
+
+  _open(timeoutMs, doAuth) {
     return new Promise((resolve, reject) => {
       const socket = net.connect({ host: this.host, port: this.port });
       this._socket = socket;
@@ -75,13 +87,12 @@ class ChatConn extends EventEmitter {
         try {
           // 先协商加密，再认证——密码因此不会以明文过网
           if (this.secure) await this._secure();
-          const info = await this._auth();
+          if (doAuth) this.authInfo = await this._auth();
           if (settled) return;
           settled = true;
           clearTimeout(timer);
-          this.authInfo = info;
           this._startKeepAlive();
-          resolve(info);
+          resolve(doAuth ? this.authInfo : null);
         } catch (err) {
           fail(err);
         }
@@ -184,6 +195,18 @@ class ChatConn extends EventEmitter {
         err.code = d.code || 'secure_rejected';
         return w.reject(err);
       }
+      /**
+       * 带 id 的 *_err 同样是失败。之前只认 'error' / 'secure_err'，
+       * 于是 auth_err / register_err / verify_err 会被当成「成功响应」resolve 掉——
+       * 最典型的后果是密码错了守护进程照样打印「已登录」。这里按 errorTypes 统一判定。
+       */
+      if (w.errorTypes && w.errorTypes[type]) {
+        const d = frame.data || {};
+        const err = new Error(d.message || type);
+        err.code = w.errorTypes[type];
+        if (d.code) err.reason = d.code; // 服务端的细分原因，如 user_exists / wrong_code
+        return w.reject(err);
+      }
       return w.resolve(frame.data || {});
     }
 
@@ -196,6 +219,7 @@ class ChatConn extends EventEmitter {
           const d = frame.data || {};
           const err = new Error(d.message || '认证失败');
           err.code = w.errorTypes[type];
+          if (d.code) err.reason = d.code;
           return w.reject(err);
         }
         return w.resolve(frame.data || {});

@@ -11,11 +11,13 @@
  *   reply <id> <文本>   回复并标记完成
  *   send --room <群> <文本>
  *   send --to <用户> <文本>
+ *   register <名字>     agent 自己挑名字注册账号（不需要守护进程在跑）
  */
 
 const path = require('path');
 const { loadConfig } = require('./daemon');
 const { call } = require('./local');
+const { registerAccount, persistCredentials } = require('./register');
 
 const USAGE = [
   '用法：',
@@ -25,10 +27,15 @@ const USAGE = [
   '  node src/agentbus.js reply <id> <文本> [--at 成员1,成员2]',
   '  node src/agentbus.js send --room <群> <文本> [--at 成员1,成员2]',
   '  node src/agentbus.js send --to <用户> <文本>',
+  '  node src/agentbus.js register <名字> [--pass <密码>] [--email <邮箱>] [--code <验证码>] [--resend]',
   '',
   '选项：--config <路径>   默认 ../config.json',
   '      --at <成员>       @ 某人（逗号分隔可写多个；正文里的 @xxx 也会自动识别）',
   '                       群聊里必须 @ 对方，否则对方不会被唤醒',
+  '      --pass <密码>     register 用：留空则用 config 里的 pass',
+  '      --email <邮箱>    register 用：服务端要求邮箱验证时才需要',
+  '      --code <验证码>   register 用：填上邮箱收到的 6 位验证码即完成注册',
+  '      --resend          register 用：重发验证码',
 ].join('\n');
 
 const MENTION_RE = /@([A-Za-z0-9_\u4e00-\u9fa5.-]{1,24})/g;
@@ -81,6 +88,12 @@ function fail(msg, code) {
   process.exit(code || 1);
 }
 
+/** 带结构化字段的失败输出（code / needVerify 让调用方知道下一步做什么） */
+function failObj(obj, code) {
+  process.stdout.write(JSON.stringify(obj) + '\n');
+  process.exit(code || 1);
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const ci = argv.indexOf('--config');
@@ -93,7 +106,8 @@ async function main() {
     process.exit(cmd ? 0 : 2);
   }
 
-  const cfg = loadConfig(cfgPath);
+  // register 时账号名来自命令行，config 里还没写 user 属于正常情况
+  const cfg = loadConfig(cfgPath, { requireUser: cmd !== 'register', requirePass: cmd !== 'register' });
 
   try {
     if (cmd === 'status') {
@@ -151,9 +165,43 @@ async function main() {
       return done(d);
     }
 
+    if (cmd === 'register') {
+      const o = { user: null, pass: undefined, email: '', code: '', resend: false };
+      for (let i = 1; i < rest.length; i++) {
+        const a = rest[i];
+        if (a === '--pass') o.pass = rest[++i];
+        else if (a === '--email') o.email = rest[++i];
+        else if (a === '--code') o.code = rest[++i];
+        else if (a === '--resend') o.resend = true;
+        else if (!o.user) o.user = a;
+        else return fail('多余参数：' + a, 2);
+      }
+      if (!o.user) {
+        return fail('用法：register <名字> [--pass <密码>] [--email <邮箱>] [--code <验证码>] [--resend]', 2);
+      }
+
+      // 一条连接只能对应一个账号：守护进程还占着就别注册，否则新账号永远登不上
+      try {
+        const st = await call(cfg, 'GET', '/status');
+        return fail('守护进程正在运行（当前账号 ' + (st && st.user) + '），先停掉再注册', 1);
+      } catch (e) {
+        if (e.code !== 'no_daemon') throw e;
+      }
+
+      const r = await registerAccount(cfg, o);
+      const savedTo = persistCredentials(cfgPath, { user: r.user, pass: r.pass });
+      return done(Object.assign(r, { savedTo: savedTo }));
+    }
+
     return fail('未知命令：' + cmd + '\n' + USAGE, 2);
   } catch (e) {
     if (e.code === 'no_daemon') return fail(e.message + '（先启动：node src/daemon.js）', 1);
+    if (e.name === 'RegisterError') {
+      return failObj(
+        { ok: false, error: e.message, code: e.code, needVerify: !!e.needVerify, user: e.user },
+        1
+      );
+    }
     return fail(e.message, 1);
   }
 }
